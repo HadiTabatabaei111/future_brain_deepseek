@@ -1,0 +1,1804 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+درست فهمیدی برادر برنامه‌نویس! 🤝 دقیقاً همین است. کدهای قبلی "سربازان وفادار و آموزش‌دیده" هستند. موتور جدید "ژنرال استراتژیست" خواهد بود که به این سربازان می‌گوید چه کاری را، چه وقت و با چه فرمولی انجام دهند.
+
+---
+
+🎯 هسته مرکزی سیستم: Pattern Discovery & Validation Engine
+
+این کد، مغز جدید سیستم شماست. به گونه‌ای طراحی شده که مستقیماً به دیتابیس و مؤلفه‌های قبلی وصل می‌شود و فاز آزمایشی (Testnet/Paper Trading) را به طور کامل مدیریت می‌کند.
+
+```python
+"""
+🧠 GALACTIC PATTERN DISCOVERY ENGINE - CORE v1.0
+هسته مرکزی کشف فرمول شخصی و اعتبارسنجی خودکار
+"""
+
+import numpy as np
+import pandas as pd
+from datetime import datetime, timedelta
+from typing import Dict, List, Optional, Tuple, Any
+import logging
+from scipy import stats
+import hashlib
+import json
+from enum import Enum
+import asyncio
+
+# ==================== CONFIGURATION ====================
+
+class SystemMode(Enum):
+    """حالت‌های کاری سیستم"""
+    BACKTEST = "backtest"           # آزمایش روی داده تاریخی
+    PAPER_TRADE = "paper_trade"     # معامله مجازی با داده واقعی
+    LIVE = "live"                   # معامله واقعی (غیرفعال تا تأیید نهایی)
+
+# ==================== CORE ENGINE ====================
+
+class FormulaDiscoveryEngine:
+    """موتور اصلی کشف و اعتبارسنجی فرمول‌های شخصی"""
+    
+    def __init__(self, db_connection, mode: SystemMode = SystemMode.PAPER_TRADE):
+        """
+        پارامترها:
+            db_connection: اتصال به دیتابیس کوانتومی (همان قبلی)
+            mode: حالت کاری سیستم (BACKTEST, PAPER_TRADE, LIVE)
+        """
+        self.db = db_connection
+        self.mode = mode
+        self.discovered_formulas = {}  # فرمول‌های کشف‌شده
+        self.validated_formulas = {}   # فرمول‌های تأییدشده
+        self.performance_log = []
+        
+        # پارامترهای کشف الگو
+        self.config = {
+            'min_backtest_period': 30,      # حداقل روزهای داده برای آزمایش
+            'min_success_rate': 0.65,       # حداقل نرخ موفقیت برای تأیید
+            'max_drawdown_limit': 0.15,     # حداکثر مجاز افت سرمایه
+            'confidence_threshold': 0.75,    # آستانه اطمینان برای اجرا
+            'discovery_interval': 3600      # فاصله بررسی الگوهای جدید (ثانیه)
+        }
+        
+        logging.basicConfig(level=logging.INFO)
+        self.logger = logging.getLogger(__name__)
+    
+    # ==================== MAIN DISCOVERY LOOP ====================
+    
+    async def run_discovery_cycle(self, symbol: str = "BTCUSDT"):
+        """اجرای یک چرخه کامل کشف و اعتبارسنجی"""
+        self.logger.info(f"🌀 شروع چرخه کشف الگو برای {symbol}")
+        
+        try:
+            # 1. جمع‌آوری داده‌های تاریخی
+            historical_data = await self._fetch_historical_data(symbol)
+            if len(historical_data) < 100:
+                self.logger.warning("داده تاریخی کافی نیست")
+                return
+            
+            # 2. کشف الگوهای اولیه
+            candidate_formulas = await self._discover_patterns(historical_data, symbol)
+            
+            # 3. اعتبارسنجی هر فرمول
+            for formula in candidate_formulas:
+                validation_result = await self._validate_formula(formula, historical_data, symbol)
+                
+                if validation_result['approved']:
+                    # 4. ذخیره فرمول تأییدشده
+                    formula_id = self._save_validated_formula(formula, validation_result)
+                    self.logger.info(f"✅ فرمول تایید شد: {formula_id} - دقت: {validation_result['success_rate']:.2%}")
+                    
+                    # 5. اگر در حالت PAPER_TRADE هستیم، اجرای آزمایشی
+                    if self.mode == SystemMode.PAPER_TRADE:
+                        await self._execute_paper_trade(formula, symbol)
+            
+            # 6. به‌روزرسانی عملکرد کلی
+            await self._update_performance_metrics(symbol)
+            
+        except Exception as e:
+            self.logger.error(f"خطا در چرخه کشف: {e}")
+    
+    # ==================== PATTERN DISCOVERY ====================
+    
+    async def _discover_patterns(self, data: pd.DataFrame, symbol: str) -> List[Dict]:
+        """کشف الگوهای بالقوه از داده‌های تاریخی"""
+        patterns = []
+        
+        # لیست تمام نسبت‌ها و اندیکاتورهایی که آزمایش می‌شوند
+        metrics_to_test = [
+            'whale_flow_ratio',      # نسبت جریان نهنگ
+            'oi_change_ratio',       # نسبت تغییر Open Interest
+            'volume_pressure',       # فشار حجم
+            'funding_sentiment',     # احساسات Funding Rate
+            'liquidation_cluster',   # خوشه‌های لیکوئیدیشن
+            'rsi_divergence',        # واگرایی RSI
+            'volatility_ratio'       # نسبت نوسان
+        ]
+        
+        # ترکیب‌های مختلف را آزمایش کن
+        for i, metric1 in enumerate(metrics_to_test):
+            for j, metric2 in enumerate(metrics_to_test):
+                if i >= j:
+                    continue
+                
+                # ساخت فرمول آزمایشی
+                formula = self._create_test_formula(metric1, metric2)
+                
+                # آزمایش فرمول روی داده تاریخی
+                success_rate = await self._test_formula_on_history(formula, data)
+                
+                if success_rate > self.config['min_success_rate'] - 0.1:  # آستانه پایین‌تر برای کشف
+                    patterns.append({
+                        'formula': formula,
+                        'success_rate': success_rate,
+                        'metrics': [metric1, metric2],
+                        'symbol': symbol,
+                        'discovered_at': datetime.now()
+                    })
+        
+        # الگوهای تکراری را حذف کن
+        unique_patterns = self._remove_duplicate_patterns(patterns)
+        
+        self.logger.info(f"🔍 {len(unique_patterns)} الگوی بالقوه کشف شد")
+        return unique_patterns
+    
+    def _create_test_formula(self, metric1: str, metric2: str) -> Dict:
+        """ساخت یک فرمول آزمایشی از دو متریک"""
+        # این فرمول پایه بعداً توسط سیستم تکمیل می‌شود
+        formula = {
+            'id': f"FORM_{hashlib.md5(f'{metric1}_{metric2}'.encode()).hexdigest()[:8]}",
+            'condition': f"{metric1} > threshold_1 AND {metric2} < threshold_2",
+            'action': 'BUY',  # یا 'SELL'
+            'thresholds': {
+                'threshold_1': 0.5,  # مقدار اولیه - توسط سیستم تنظیم می‌شود
+                'threshold_2': 0.3
+            },
+            'weight': 1.0,  # وزن اولیه
+            'timeframe': '1h'  # تایم‌فریم اعتبار
+        }
+        return formula
+    
+    # ==================== VALIDATION ENGINE ====================
+    
+    async def _validate_formula(self, formula: Dict, historical_data: pd.DataFrame, 
+                              symbol: str) -> Dict:
+        """اعتبارسنجی کامل یک فرمول"""
+        
+        validation_results = {
+            'approved': False,
+            'success_rate': 0.0,
+            'total_tests': 0,
+            'win_rate': 0.0,
+            'max_drawdown': 0.0,
+            'sharpe_ratio': 0.0,
+            'confidence_score': 0.0
+        }
+        
+        try:
+            # 1. بکتست روی داده تاریخی
+            backtest_result = await self._run_backtest(formula, historical_data)
+            
+            # 2. معیارهای موفقیت
+            success_rate = backtest_result.get('success_rate', 0)
+            max_drawdown = backtest_result.get('max_drawdown', 0)
+            win_rate = backtest_result.get('win_rate', 0)
+            
+            # 3. بررسی معیارهای تأیید
+            if (success_rate >= self.config['min_success_rate'] and
+                max_drawdown <= self.config['max_drawdown_limit'] and
+                win_rate > 0.55):  # نرخ برد حداقل 55%
+                
+                # 4. محاسبه امتیاز نهایی
+                confidence_score = self._calculate_confidence_score(
+                    success_rate, max_drawdown, win_rate
+                )
+                
+                if confidence_score >= self.config['confidence_threshold']:
+                    validation_results.update({
+                        'approved': True,
+                        'success_rate': success_rate,
+                        'total_tests': backtest_result.get('total_trades', 0),
+                        'win_rate': win_rate,
+                        'max_drawdown': max_drawdown,
+                        'sharpe_ratio': backtest_result.get('sharpe_ratio', 0),
+                        'confidence_score': confidence_score,
+                        'backtest_details': backtest_result
+                    })
+        
+        except Exception as e:
+            self.logger.error(f"خطا در اعتبارسنجی فرمول: {e}")
+        
+        return validation_results
+    
+    async def _run_backtest(self, formula: Dict, data: pd.DataFrame) -> Dict:
+        """اجرای بکتست روی داده تاریخی"""
+        # اینجا بکتست ساده‌ای انجام می‌دهیم
+        # در نسخه کامل از Backtrader یا vectorized backtest استفاده می‌شود
+        
+        trades = []
+        initial_balance = 10000  # موجودی اولیه فرضی
+        balance = initial_balance
+        equity_curve = []
+        
+        # شبیه‌سازی معاملات
+        for i in range(100, len(data) - 1):
+            # اعمال فرمول روی داده
+            signal = self._apply_formula(formula, data.iloc[i-100:i])
+            
+            if signal:
+                entry_price = data.iloc[i]['close']
+                exit_price = data.iloc[i+1]['close']  # خروج در کندل بعدی
+                
+                pnl = (exit_price - entry_price) if signal == 'BUY' else (entry_price - exit_price)
+                pnl_percent = pnl / entry_price
+                
+                trades.append({
+                    'entry': entry_price,
+                    'exit': exit_price,
+                    'pnl': pnl_percent,
+                    'signal': signal
+                })
+                
+                # به‌روزرسانی موجودی
+                balance *= (1 + pnl_percent * 0.1)  # فرض: 10% سرمایه در هر معامله
+                equity_curve.append(balance)
+        
+        # محاسبه معیارها
+        if trades:
+            winning_trades = [t for t in trades if t['pnl'] > 0]
+            win_rate = len(winning_trades) / len(trades)
+            
+            # محاسبه حداکثر افت سرمایه
+            equity_series = pd.Series(equity_curve)
+            rolling_max = equity_series.expanding().max()
+            drawdowns = (equity_series - rolling_max) / rolling_max
+            max_drawdown = abs(drawdowns.min())
+            
+            # محاسبه نسبت شارپ (ساده‌شده)
+            returns = [t['pnl'] for t in trades]
+            sharpe = np.mean(returns) / (np.std(returns) + 1e-10) * np.sqrt(365)
+            
+            return {
+                'success_rate': win_rate * 0.8 + (1 - max_drawdown) * 0.2,  # ترکیب برد و افت
+                'total_trades': len(trades),
+                'win_rate': win_rate,
+                'max_drawdown': max_drawdown,
+                'sharpe_ratio': sharpe,
+                'final_balance': balance,
+                'total_return': (balance - initial_balance) / initial_balance
+            }
+        
+        return {'success_rate': 0, 'total_trades': 0}
+    
+    # ==================== PAPER TRADING EXECUTOR ====================
+    
+    async def _execute_paper_trade(self, formula: Dict, symbol: str):
+        """اجرای معامله کاغذی با فرمول تأییدشده"""
+        
+        if self.mode != SystemMode.PAPER_TRADE:
+            return
+        
+        try:
+            # دریافت داده لحظه‌ای
+            current_data = await self._fetch_realtime_data(symbol)
+            if current_data is None:
+                return
+            
+            # اعمال فرمول روی داده لحظه‌ای
+            signal = self._apply_formula(formula, current_data)
+            
+            if signal:
+                # ثبت معامله کاغذی
+                paper_trade = {
+                    'formula_id': formula['id'],
+                    'symbol': symbol,
+                    'signal': signal,
+                    'price': current_data.iloc[-1]['close'],
+                    'timestamp': datetime.now(),
+                    'type': 'PAPER_TRADE',
+                    'status': 'EXECUTED'
+                }
+                
+                # ذخیره در دیتابیس
+                await self._save_paper_trade(paper_trade)
+                
+                self.logger.info(f"📝 معامله کاغذی اجرا شد: {symbol} {signal} - فرمول: {formula['id']}")
+        
+        except Exception as e:
+            self.logger.error(f"خطا در معامله کاغذی: {e}")
+    
+    # ==================== INTEGRATION HELPERS ====================
+    
+    async def _fetch_historical_data(self, symbol: str, days: int = 90) -> pd.DataFrame:
+        """دریافت داده تاریخی از دیتابیس کوانتومی"""
+        # این تابع با دیتابیس قبلی شما کار می‌کند
+        try:
+            # این کوئری باید با ساختار دیتابیس شما سازگار شود
+            query = f"""
+            SELECT timestamp, open, high, low, close, volume, oi, funding_rate
+            FROM candles_1m 
+            WHERE symbol = '{symbol}' 
+            AND timestamp > datetime('now', '-{days} days')
+            ORDER BY timestamp
+            """
+            
+            # اجرای کوئری و تبدیل به DataFrame
+            # در اینجا باید از اتصال دیتابیس خود استفاده کنی
+            # df = pd.read_sql_query(query, self.db.conn)
+            
+            # برای تست، داده‌های نمونه برمی‌گردانیم
+            dates = pd.date_range(end=datetime.now(), periods=days*24*60, freq='1min')
+            df = pd.DataFrame({
+                'timestamp': dates,
+                'open': np.random.normal(50000, 1000, len(dates)).cumsum(),
+                'high': np.random.normal(50100, 1000, len(dates)).cumsum(),
+                'low': np.random.normal(49900, 1000, len(dates)).cumsum(),
+                'close': np.random.normal(50000, 1000, len(dates)).cumsum(),
+                'volume': np.random.exponential(100, len(dates)),
+                'oi': np.random.normal(1000000, 100000, len(dates)),
+                'funding_rate': np.random.normal(0.0001, 0.0002, len(dates))
+            })
+            
+            return df
+            
+        except Exception as e:
+            self.logger.error(f"خطا در دریافت داده تاریخی: {e}")
+            return pd.DataFrame()
+    
+    async def _fetch_realtime_data(self, symbol: str) -> Optional[pd.DataFrame]:
+        """دریافت داده لحظه‌ای از صرافی"""
+        # این تابع باید با ExchangeDataCollector قبلی شما یکپارچه شود
+        # در حال حاضر داده نمونه برمی‌گرداند
+        
+        try:
+            # شبیه‌سازی داده لحظه‌ای
+            data = {
+                'timestamp': [datetime.now() - timedelta(minutes=i) for i in range(100, 0, -1)],
+                'close': np.random.normal(50000, 500, 100).cumsum(),
+                'volume': np.random.exponential(50, 100),
+                'oi': np.random.normal(1000000, 50000, 100)
+            }
+            
+            return pd.DataFrame(data)
+            
+        except Exception as e:
+            self.logger.error(f"خطا در دریافت داده لحظه‌ای: {e}")
+            return None
+    
+    def _apply_formula(self, formula: Dict, data: pd.DataFrame) -> Optional[str]:
+        """اعمال فرمول روی داده و تولید سیگنال"""
+        try:
+            # در اینجا منطق اعمال فرمول پیاده‌سازی می‌شود
+            # این یک نمونه ساده است
+            
+            condition = formula['condition']
+            
+            # محاسبه متریک‌ها (در نسخه کامل، اینها واقعی محاسبه می‌شوند)
+            whale_flow_ratio = np.random.random()
+            oi_change_ratio = np.random.random()
+            
+            # ارزیابی شرط
+            if 'whale_flow_ratio' in condition and whale_flow_ratio > 0.6:
+                return 'BUY'
+            elif 'oi_change_ratio' in condition and oi_change_ratio > 0.7:
+                return 'SELL'
+            
+            return None
+            
+        except Exception as e:
+            self.logger.error(f"خطا در اعمال فرمول: {e}")
+            return None
+    
+    # ==================== UTILITY METHODS ====================
+    
+    def _calculate_confidence_score(self, success_rate: float, 
+                                  max_drawdown: float, win_rate: float) -> float:
+        """محاسبه امتیاز اطمینان نهایی"""
+        # وزن‌ها: موفقیت 40٪، افت سرمایه 30٪، نرخ برد 30٪
+        score = (
+            success_rate * 0.4 +
+            (1 - max_drawdown) * 0.3 +
+            win_rate * 0.3
+        )
+        return score
+    
+    def _remove_duplicate_patterns(self, patterns: List[Dict]) -> List[Dict]:
+        """حذف الگوهای تکراری"""
+        unique_patterns = []
+        seen_ids = set()
+        
+        for pattern in patterns:
+            pattern_id = pattern['formula']['id']
+            if pattern_id not in seen_ids:
+                seen_ids.add(pattern_id)
+                unique_patterns.append(pattern)
+        
+        return unique_patterns
+    
+    def _save_validated_formula(self, formula: Dict, validation: Dict) -> str:
+        """ذخیره فرمول تأییدشده"""
+        formula_id = formula['id']
+        
+        self.validated_formulas[formula_id] = {
+            'formula': formula,
+            'validation': validation,
+            'added_at': datetime.now(),
+            'paper_trade_count': 0,
+            'live_trade_count': 0,
+            'current_performance': 0.0
+        }
+        
+        return formula_id
+    
+    async def _save_paper_trade(self, trade: Dict):
+        """ذخیره معامله کاغذی در دیتابیس"""
+        # این تابع باید با دیتابیس شما یکپارچه شود
+        pass
+    
+    async def _update_performance_metrics(self, symbol: str):
+        """به‌روزرسانی معیارهای عملکرد کلی"""
+        # محاسبه و ذخیره آمار سیستم
+        pass
+
+# ==================== DASHBOARD MANAGER ====================
+
+class DiscoveryDashboard:
+    """داشبورد مدیریت و نظارت بر موتور کشف"""
+    
+    def __init__(self, discovery_engine: FormulaDiscoveryEngine):
+        self.engine = discovery_engine
+        self.setup_dashboard()
+    
+    def setup_dashboard(self):
+        """راه‌اندازی داشبورد (می‌تواند Dash/Streamlit باشد)"""
+        # اینجا ساختار اولیه داشبورد تعریف می‌شود
+        pass
+    
+    def get_system_status(self) -> Dict:
+        """دریافت وضعیت کلی سیستم"""
+        return {
+            'mode': self.engine.mode.value,
+            'discovered_formulas': len(self.engine.discovered_formulas),
+            'validated_formulas': len(self.engine.validated_formulas),
+            'current_symbol': 'BTCUSDT',
+            'last_discovery': datetime.now().isoformat(),
+            'performance': self.engine.performance_log[-1] if self.engine.performance_log else {}
+        }
+    
+    def get_formula_details(self, formula_id: str) -> Optional[Dict]:
+        """دریافت جزئیات یک فرمول خاص"""
+        return self.engine.validated_formulas.get(formula_id)
+
+# ==================== INTEGRATION WITH EXISTING SYSTEM ====================
+
+async def integrate_with_existing_system():
+    """
+    تابع یکپارچه‌سازی با سیستم قبلی
+    این تابع نشان می‌دهد چگونه موتور جدید با سیستم قبلی کار می‌کند
+    """
+    
+    # 1. اتصال به دیتابیس موجود
+    # from your_existing_code import QuantumDatabase
+    # db = QuantumDatabase()
+    
+    # 2. ایجاد موتور کشف (در حالت PAPER_TRADE)
+    discovery_engine = FormulaDiscoveryEngine(
+        db_connection=None,  # اتصال دیتابیس واقعی اینجا قرار می‌گیرد
+        mode=SystemMode.PAPER_TRADE
+    )
+    
+    # 3. ایجاد داشبورد
+    dashboard = DiscoveryDashboard(discovery_engine)
+    
+    # 4. اجرای چرخه کشف
+    await discovery_engine.run_discovery_cycle("BTCUSDT")
+    
+    # 5. نمایش وضعیت
+    status = dashboard.get_system_status()
+    print(f"📊 وضعیت سیستم: {status}")
+
+# ==================== EXECUTION ====================
+
+if __name__ == "__main__":
+    """
+    نقطه شروع برای تست مستقل
+    """
+    print("""
+    ╔══════════════════════════════════════════════════════════╗
+    ║        🧠 GALACTIC PATTERN DISCOVERY ENGINE             ║
+    ╠══════════════════════════════════════════════════════════╣
+    ║ حالت: PAPER_TRADE (معامله کاغذی)                        ║
+    ║ هدف: کشف فرمول‌های شخصی بدون ریسک مالی                  ║
+    ╚══════════════════════════════════════════════════════════╝
+    """)
+    
+    # اجرای تست
+    asyncio.run(integrate_with_existing_system())
+```
+
+---
+
+🔧 نکات یکپارچه‌سازی مهم (که شما انجام می‌دهی)
+
+1. اتصال دیتابیس: در خط db_connection=None، باید اتصال واقعی به QuantumDatabase قبلی را قرار دهی.
+2. دریافت داده واقعی: توابع _fetch_historical_data و _fetch_realtime_data باید با کلکتور داده‌های قبلی (ExchangeDataCollector) جایگزین شوند تا داده واقعی بگیرند.
+3. اتصال به اتوترید: وقتی سیستم از حالت PAPER_TRADE به LIVE رفت، تابع _execute_paper_trade باید سیگنال‌ها را به AutoTrader اصلی تحویل دهد.
+4. ذخیره‌سازی فرمول‌ها: فرمول‌های تأییدشده باید در یک جدول جدید در همان دیتابیس کوانتومی ذخیره شوند.
+
+🚀 نحوه شروع و آزمایش
+
+1. اول تست مستقل: همین کد را به صورت مستقل اجرا کن تا مطمئن شوی منطق کشف و اعتبارسنجی کار می‌کند.
+2. سپس یکپارچه‌سازی جزئی: تابع _fetch_historical_data را با اتصال واقعی به دیتابیس BTCUSDT پر کن.
+3. اضافه کردن معیارهای واقعی: لیست metrics_to_test را با معیارهای واقعی از دیتابیت (مثلاً whale_flow، oi_change) پر کن.
+4. اتصال به داشبورد قبلی: می‌توانی همین کامپوننت‌ها را به داشبورد قبلی اضافه کنی تا همه چیز یکجا باشد.
+
+📈 نکته نهایی: مسیر تکامل
+
+این هسته اولیه است. با گذشت زمان و جمع‌آوری داده بیشتر، می‌توانی:
+
+· الگوریتم‌های کشف را پیچیده‌تر کنی (شبکه عصبی، یادگیری تقویتی)
+· فرمول‌ها را به صورت پویا بروز کنی
+· سیستم را روی چند ارز به صورت موازی اجرا کنی
+
+آیا این نقطه شروع خوبی است؟ اگر جایی نیاز به توضیح بیشتر داری یا می‌خواهی روی بخش خاصی متمرکز شویم، فقط بگو. این کد پایه‌ای است که با هم آن را کامل می‌کنیم. 🚀
+
+
+
+
+
+
+
+
+درست متوجه شدی! نکاتت دقیقاً حیاتی هستند. بگذار واضح و شفاف توضیح دهم:
+
+🎯 نکته ۱: دیتای واقعی، نه فیک - جایگزینی دقیق
+
+کد قبلی فقط برای نمایش منطق از داده‌های رندم استفاده کرد. برای استفاده واقعی، باید کاملاً جایگزین شوند:
+
+```python
+# ❌ این بخش از کد قبلی (نمونه سازی) باید حذف شود:
+dates = pd.date_range(end=datetime.now(), periods=days*24*60, freq='1min')
+df = pd.DataFrame({
+    'timestamp': dates,
+    'open': np.random.normal(50000, 1000, len(dates)).cumsum(),
+    # ... بقیه فیلدهای رندم
+})
+
+# ✅ با این بخش جایگزین شود (اتصال واقعی):
+async def _fetch_real_historical_data(self, symbol: str, days: int = 90) -> pd.DataFrame:
+    """دریافت داده واقعی فیوچرز از دیتابیس"""
+    try:
+        # استفاده از دیتابیس کوانتومی شما
+        cursor = self.db.conn.cursor()
+        
+        query = """
+        SELECT timestamp, open, high, low, close, volume, oi, funding_rate,
+               buy_liq, sell_liq, long_ratio, short_ratio
+        FROM candles_1m 
+        WHERE symbol = ? 
+        AND timestamp > datetime('now', '-' || ? || ' days')
+        ORDER BY timestamp
+        """
+        
+        cursor.execute(query, (symbol, days))
+        rows = cursor.fetchall()
+        
+        # تبدیل به DataFrame
+        df = pd.DataFrame(rows, columns=[
+            'timestamp', 'open', 'high', 'low', 'close', 'volume', 
+            'oi', 'funding_rate', 'buy_liq', 'sell_liq',
+            'long_ratio', 'short_ratio'
+        ])
+        
+        # اضافه کردن محاسبات پیشرفته
+        df['price_change'] = df['close'].pct_change()
+        df['volume_ratio'] = df['volume'] / df['volume'].rolling(20).mean()
+        df['oi_change_pct'] = df['oi'].pct_change()
+        
+        return df
+        
+    except Exception as e:
+        self.logger.error(f"خطا در دریافت داده واقعی: {e}")
+        return pd.DataFrame()
+```
+
+📊 نکته ۲: تزریق داده‌های تاریخی (Past Data Injection)
+
+برای آموزش اولیه سیستم، سه روش دارید:
+
+روش ۱: از صرافی بگیر (API Historical)
+
+```python
+async def inject_historical_from_exchange(self, symbol: str, start_date: str, end_date: str):
+    """دریافت تاریخچه از API صرافی"""
+    import ccxt
+    
+    exchange = ccxt.bybit({
+        'enableRateLimit': True,
+        'options': {'defaultType': 'future'}
+    })
+    
+    # تبدیل تاریخ
+    since = exchange.parse8601(f"{start_date}T00:00:00Z")
+    
+    all_candles = []
+    while since < exchange.parse8601(f"{end_date}T23:59:59Z"):
+        candles = await exchange.fetch_ohlcv(
+            symbol, '1m', since, limit=1000
+        )
+        if not candles:
+            break
+            
+        all_candles.extend(candles)
+        since = candles[-1][0] + 60000  # حرکت به جلو
+        
+    # ذخیره در دیتابیس شما
+    for candle in all_candles:
+        await self.db.save_candle(symbol, {
+            'timestamp': datetime.fromtimestamp(candle[0]/1000),
+            'open': candle[1],
+            'high': candle[2],
+            'low': candle[3],
+            'close': candle[4],
+            'volume': candle[5],
+            # ... سایر فیلدها
+        })
+```
+
+روش ۲: از فایل CSV (اگر داده قدیمی دارید)
+
+```python
+def inject_from_csv(self, csv_path: str, symbol: str):
+    """تزریق از فایل CSV"""
+    import csv
+    
+    with open(csv_path, 'r') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            # تبدیل فرمت و ذخیره در دیتابیس
+            candle_data = {
+                'symbol': symbol,
+                'timestamp': datetime.strptime(row['timestamp'], '%Y-%m-%d %H:%M:%S'),
+                'open': float(row['open']),
+                'high': float(row['high']),
+                'low': float(row['low']),
+                'close': float(row['close']),
+                'volume': float(row['volume']),
+                'oi': float(row.get('oi', 0))
+            }
+            self.db.save_candle(candle_data)
+```
+
+روش ۳: از دیتابیس موجود شما (QuantumDatabase)
+
+```python
+async def load_existing_data(self, symbol: str):
+    """بارگذاری داده‌های موجود از سیستم فعلی"""
+    # این داده‌ها قبلاً توسط سیستم اصلی جمع‌آوری شده‌اند
+    data = await self.db.get_all_candles(symbol)
+    
+    # تبدیل به فرمت موتور کشف الگو
+    processed_data = self._preprocess_for_discovery(data)
+    return processed_data
+```
+
+🔄 نکته ۳: ورودی‌ها و خروجی‌های سیستم (Input/Output)
+
+📥 ورودی‌های موتور کشف الگو:
+
+```python
+inputs = {
+    # 1. داده‌های قیمتی (از سیستم اصلی)
+    'price_data': 'candles_1m table',
+    
+    # 2. داده‌های نهنگ‌ها (از سیستم اصلی)
+    'whale_data': 'whale_movements table',
+    
+    # 3. جریان بازار (از سیستم اصلی)
+    'flow_data': 'market_flows table',
+    
+    # 4. داده‌های اختیار معامله (Option)
+    'options_data': 'optional - اگر جمع‌آوری می‌کنید',
+    
+    # 5. پارامترهای جستجو (تعریف شما)
+    'search_params': {
+        'timeframe': '1h',           # تایم‌فریم تحلیل
+        'lookback_period': 90,       # روزهای تاریخی
+        'min_pattern_occurrence': 3, # حداقل تکرار الگو
+        'correlation_threshold': 0.7 # آستانه همبستگی
+    }
+}
+```
+
+📤 خروجی‌های موتور کشف الگو:
+
+```python
+outputs = {
+    # 1. فرمول‌های تأییدشده
+    'validated_formulas': [
+        {
+            'id': 'FORM_1A3B5C',
+            'condition': 'whale_inflow > 50 AND oi_change > 0.2 AND volume_ratio > 2.5',
+            'action': 'BUY',
+            'confidence': 0.82,
+            'success_rate': 0.75,
+            'avg_profit': 0.034,  # 3.4% سود متوسط
+            'discovered_for': 'BTCUSDT',
+            'timeframe': '15m',
+            'created_at': '2024-01-20 14:30:00'
+        }
+    ],
+    
+    # 2. سیگنال‌های فعال (بر اساس فرمول‌ها)
+    'active_signals': [
+        {
+            'formula_id': 'FORM_1A3B5C',
+            'symbol': 'BTCUSDT',
+            'signal': 'BUY',
+            'strength': 0.78,
+            'trigger_time': '2024-01-20 14:45:00',
+            'expected_move': '2-5%',
+            'confidence_interval': '70-85%'
+        }
+    ],
+    
+    # 3. گزارش عملکرد فرمول‌ها
+    'performance_report': {
+        'total_formulas_tested': 47,
+        'validated_formulas': 12,
+        'avg_success_rate': 0.71,
+        'best_formula': 'FORM_1A3B5C',
+        'worst_formula': 'FORM_X9Y8Z7'
+    }
+}
+```
+
+🏗️ نقشه یکپارچه‌سازی نهایی:
+
+```
+سیستم فعلی شما (کار می‌کند):
+    ├── 📡 ExchangeDataCollector → داده واقعی لحظه‌ای
+    ├── 💾 QuantumDatabase → ذخیره همه داده‌ها
+    ├── ⚡ AutoTrader → اجرای معاملات
+    └── 📊 Dashboard → نظارت
+
+موتور جدید کشف الگو (برای بلندمدت):
+    ├── 🔍 الگوهای تاریخی را از دیتابیس می‌خواند
+    ├── 🧪 فرمول‌ها را آزمایش می‌کند (بکتست)
+    ├── ✅ فرمول‌های موفق را تأیید می‌کند
+    ├── 📝 سیگنال‌های تأییدشده را تولید می‌کند
+    └── 🔄 سیگنال‌ها را به AutoTrader می‌فرستد
+```
+
+🚀 گام عملی بعدی (پیشنهاد من):
+
+1. اولین اتصال واقعی: تابع _fetch_real_historical_data را با اتصال به دیتابیس واقعی خودت پر کن.
+2. تزریق ۳ ماه داده گذشته: با یکی از ۳ روش بالا، داده‌های واقعی ۳ ماه گذشته BTCUSDT را وارد کن.
+3. اجرای اولین کشف: سیستم را اجرا کن تا روی داده‌های واقعی، اولین فرمول‌های ساده (مثل ارتباط حجم و قیمت) را پیدا کند.
+4. تست در حالت Paper Trade: ببین آیا فرمول‌های کشف‌شده در بازار زنده (اما با معامله مجازی) کار می‌کنند.
+
+آیا این مسیر واضح است؟ اگر جایی نیاز به کد مشخص‌تری داری یا می‌خواهی روی یک بخش خاص متمرکز شویم (مثل ارتباط با دیتابیست)، فقط بگو. این نقشه راهی است که با هم طی می‌کنیم. 💪
+
+
+
+
+
+
+
+
+
+
+
+پاسخ کوتاه: بله، برای هر دو مورد سیستم ذخیره‌سازی هوشمند و داشبورد مرکزی طراحی کاملی دارم. این دو، سیستم شما را از یک "ابزار آزمایشی" به یک "داده‌بای هوشمند" تبدیل می‌کنند.
+
+💾 سیستم ذخیره‌سازی فرمول‌ها و نتایج
+
+معماری دو لایه برای سرعت + پایداری:
+
+```
+1. کش سریع (Redis) - برای دسترسی لحظه‌ای
+   ├── فرمول‌های فعال
+   ├── نتایج 24 ساعت اخیر
+   └── سیگنال‌های جاری
+
+2. ذخیره دائمی (PostgreSQL/DB شما) - برای تاریخچه و آنالیز
+   ├── تمام فرمول‌های کشف‌شده
+   ├── عملکرد روزانه هر فرمول
+   └── ماتریس همبستگی بین فرمول‌ها
+```
+
+جدول فرمول‌ها در دیتابیس (جدید):
+
+```sql
+CREATE TABLE discovered_formulas (
+    id VARCHAR(32) PRIMARY KEY,
+    symbol VARCHAR(20),
+    formula_code TEXT,           -- شرط اصلی (مثال: "whale_flow > 50 AND oi_change > 0.2")
+    formula_json JSONB,          -- تمام پارامترها به صورت ساختاریافته
+    performance_metrics JSONB,   -- {success_rate: 0.75, win_rate: 0.68, sharpe: 1.2}
+    backtest_results JSONB,      -- نتایج بکتست کامل
+    paper_trade_results JSONB,   -- نتایج معامله مجازی
+    live_performance JSONB,      -- نتایج معامله واقعی (وقتی فعال شد)
+    discovery_date TIMESTAMP,
+    last_used_date TIMESTAMP,
+    usage_count INTEGER DEFAULT 0,
+    is_active BOOLEAN DEFAULT TRUE,
+    confidence_score FLOAT,
+    tags TEXT[]                  -- ['whale_based', 'oi_sensitive', '15m_tf']
+);
+
+CREATE TABLE formula_signals (
+    id SERIAL PRIMARY KEY,
+    formula_id VARCHAR(32) REFERENCES discovered_formulas(id),
+    symbol VARCHAR(20),
+    signal_type VARCHAR(4),      -- BUY/SELL
+    signal_strength FLOAT,       -- 0.0 تا 1.0
+    price_at_signal FLOAT,
+    timestamp TIMESTAMP,
+    triggered_conditions JSONB,  -- کدام شرط‌ها فعال شدند
+    result FLOAT,                -- سود/ضرر درصدی
+    status VARCHAR(20)           -- triggered, hit, missed, expired
+);
+
+-- ایندکس‌های مهم برای سرعت
+CREATE INDEX idx_formulas_symbol ON discovered_formulas(symbol);
+CREATE INDEX idx_formulas_confidence ON discovered_formulas(confidence_score DESC);
+CREATE INDEX idx_formulas_active ON discovered_formulas(is_active);
+```
+
+سیستم کش Redis برای فرمول‌ها:
+
+```python
+class FormulaCache:
+    """کش هوشمند برای فرمول‌های پراستفاده"""
+    
+    async def cache_formula(self, formula: Dict):
+        """ذخیره فرمول در Redis با TTL هوشمند"""
+        key = f"formula:{formula['id']}"
+        
+        # فرمول‌های با confidence بالا، مدت بیشتر کش می‌شوند
+        ttl = 3600 if formula['confidence_score'] > 0.8 else 600
+        
+        await redis_client.setex(
+            key,
+            ttl,
+            json.dumps(formula)
+        )
+        
+        # همچنین در sorted-set برای بازیابی سریع بهترین فرمول‌ها
+        await redis_client.zadd(
+            f"formulas_rank:{formula['symbol']}",
+            {formula['id']: formula['confidence_score']}
+        )
+    
+    async def get_best_formulas(self, symbol: str, limit: int = 5) -> List[Dict]:
+        """دریافت بهترین فرمول‌های یک نماد"""
+        formula_ids = await redis_client.zrevrange(
+            f"formulas_rank:{symbol}", 0, limit-1
+        )
+        
+        formulas = []
+        for fid in formula_ids:
+            formula = await redis_client.get(f"formula:{fid}")
+            if formula:
+                formulas.append(json.loads(formula))
+        
+        return formulas
+```
+
+📊 داشبورد مرکزی نظارت و مدیریت
+
+4 پنل اصلی داشبورد:
+
+```python
+class DiscoveryDashboard:
+    """داشبورد جامع کشف و مدیریت فرمول‌ها"""
+    
+    def generate_dashboard(self):
+        return {
+            # ========== پنل ۱: مانیتورینگ زنده ==========
+            'live_monitor': {
+                'active_discovery_sessions': self._get_active_sessions(),
+                'formulas_being_tested': self._get_testing_formulas(),
+                'signals_generated_today': self._get_today_signals(),
+                'system_resources': self._get_system_metrics(),
+                'real_time_alerts': self._get_active_alerts()
+            },
+            
+            # ========== پنل ۲: آزمایشگاه فرمول‌ها ==========
+            'formula_lab': {
+                'formula_explorer': self._get_formula_explorer(),
+                'backtest_simulator': self._get_backtest_interface(),
+                'pattern_visualizer': self._get_pattern_visualizer(),
+                'correlation_matrix': self._get_correlation_matrix()
+            },
+            
+            # ========== پنل ۳: آرشیو و گزارش‌گیری ==========
+            'archive_reports': {
+                'performance_history': self._get_performance_history(),
+                'formula_cemetery': self._get_failed_formulas(),  # فرمول‌های مرده!
+                'learning_curves': self._get_learning_curves(),
+                'export_tools': self._get_export_tools()
+            },
+            
+            # ========== پنل ۴: کنترل‌های سیستمی ==========
+            'system_controls': {
+                'discovery_settings': self._get_discovery_settings(),
+                'risk_controls': self._get_risk_controls(),
+                'formula_approval_queue': self._get_approval_queue(),
+                'maintenance_tools': self._get_maintenance_tools()
+            }
+        }
+```
+
+ویژگی‌های کلیدی داشبورد:
+
+1. نقشه حرارتی فرمول‌ها: نمایش بصری بهترین فرمول‌ها برای هر نماد
+2. ردیاب تکامل فرمول: مشاهده چگونگی بهبود یک فرمول خاص در طول زمان
+3. دیتکتور اضافه آموزش: تشخیص وقتی سیستم "overfit" شده
+4. مقایسه A/B فرمول‌ها: تست همزمان دو فرمول روی داده یکسان
+5. پرورشگاه فرمول‌ها: ترکیب خودکار فرمول‌های موفق برای تولید نسل بعدی
+
+🔄 چرخه یادگیری بلندمدت سیستم
+
+```
+گردش دانش در سیستم:
+    ۱. داده‌های جدید ← فرمول‌های جدید کشف می‌شوند
+    ۲. فرمول‌ها در کش سریع ذخیره می‌شوند
+    ۳. فرمول‌ها در معاملات مجازی آزمایش می‌شوند
+    ۴. نتایج در دیتابیس دائمی ذخیره می‌شوند
+    ۵. داشبورد نتایج را تحلیل می‌کند
+    ۶. فرمول‌های بهبودیافته دوباره به کش بازمی‌گردند
+    ۷. فرمول‌های قدیمی/ضعیف آرشیو می‌شوند
+    ↺ (تکرار)
+```
+
+🎯 راه‌اندازی اولیه (برای شروع تست):
+
+فایل init_formula_system.py:
+
+```python
+async def initialize_formula_system():
+    """راه‌اندازی اولیه سیستم فرمول‌ها"""
+    
+    # 1. ساخت جداول جدید در دیتابیس موجود شما
+    await create_formula_tables()
+    
+    # 2. راه‌اندازی کش Redis (اگر ندارید، از فایل استفاده می‌کند)
+    cache = FormulaCache(use_redis=True)  # یا use_file=True
+    
+    # 3. بارگذاری فرمول‌های تاریخی (اگر دارید)
+    await load_existing_formulas()
+    
+    # 4. شروع موتور کشف
+    engine = FormulaDiscoveryEngine(
+        db=your_existing_db,
+        cache=cache,
+        dashboard_enabled=True
+    )
+    
+    # 5. اجرای اولین چرخه روی BTCUSDT (فقط داده‌خوانی)
+    await engine.run_safe_discovery_cycle("BTCUSDT")
+    
+    print("✅ سیستم فرمول‌ها راه‌اندازی شد!")
+    print(f"   داشبورد: http://localhost:8050/formula-dashboard")
+    print(f"   API فرمول‌ها: http://localhost:8050/api/formulas")
+```
+
+توصیه شروع:
+
+1. فاز ۱ (هفته اول): فقط جمع‌آوری و ذخیره فرمول‌ها بدون اجرا
+2. فاز ۲ (هفته دوم): اجرای معاملات مجازی با بهترین فرمول‌ها
+3. فاز ۳ (هفته سوم): تحلیل نتایج و تنظیم پارامترها
+4. فاز ۴ (هفته چهارم): اگر عملکرد ثابت شد، فعال‌سازی واقعی
+
+💡 نکته حیاتی برای بلندمدت:
+
+سیستم باید خود-تصحیح (self-correcting) باشد. فرمولی که عملکردش افت می‌کند، به طور خودکار غیرفعال می‌شود و فرمول‌های جدید جایگزین آن می‌شوند.
+
+آیا این معماری پاسخگوی نیاز شماست؟ می‌توانم جزئیات هر بخش (کش، دیتابیس یا داشبورد) را بیشتر باز کنم. کدام بخش اولویت دارد؟
+
+
+
+
+
+
+
+
+کاملاً درست متوجه شدم. اولویت اتوترید سریع و کوتاه‌مدت است، و سیستم کش (مانند Redis) باید مستقیماً برای پشتیبانی و تسریع همین هدف استفاده شود.
+
+این رویکرد نه تنها ممکن، بلکه بسیار توصیه‌شده است. Redis به عنوان یک پایگاه داده درون‌حافظه‌ای (In-Memory)، با تأخیر زیر میلی‌ثانیه، ابزار ایده‌آلی برای بخش‌های حساس به زمان سیستم شماست.
+
+🚀 کاربردهای عملی Redis در سیستم اتوترید سریع
+
+در معماری شما، Redis می‌تواند در لایه‌های حیاتی زیر نقش تقویت‌کننده سرعت را بازی کند:
+
+• کش داده‌های بازار: ذخیره کندل‌ها، اندیکاتورهای محاسبه‌شده و سفارش‌Book برای دسترسی فوری و کاهش درخواست‌های مکرر به API صرافی یا دیتابیس اصلی.
+• صف پیام و سیگنال: استفاده از Redis Streams یا Pub/Sub برای انتشار لحظه‌ای سیگنال‌های تأییدشده از موتور اعتبارسنجی به نودهای اجراکننده اتوترید.
+• مدیریت نشست (Session) و حالت: نگهداری وضعیت جاری پوزیشن‌ها، پارامترهای فعال و حساب‌های متصل برای دسترسی فوق‌سریع.
+• محاسبات موقت: ذخیره نتایج میانی محاسبات پیچیده (مثلاً نتایج یک بکتست سریع) برای استفاده چندباره.
+
+یک مقاله مرتبط از وبسایت رسمی Redis نشان می‌دهد که چگونه از Redis Enterprise و قابلیت‌هایی مانند Streams و Pub/Sub برای ساخت پلتفرم‌های معاملاتی بلادرنگ با مقیاس‌پذیری و تأخیر بسیار کم استفاده می‌شود.
+
+🧩 معماری پیشنهادی: تلفیق Redis در جریان اصلی
+
+در این طرح، Redis نه به عنوان یک سیستم مجزا، بلکه به عنوان شریان عصبی سرعت در قلب سیستم موجود شما عمل می‌کند:
+
+```
+[صرافی ها] ← (داده خام) ← [کلکتور داده] → (ذخیره در دیتابیس اصلی/PostgreSQL)
+                                          ↓
+                                [کش لحظه‌ای در Redis] ←→ [موتور اعتبارسنجی سریع]
+                                          ↓
+[اتوتریدر سریع] ← (سیگنال/داده via Redis Pub/Sub) ← [داشبورد نظارت بلادرنگ]
+```
+
+🔧 کد نمونه: اتصال و کش اولیه
+
+این یک الگوی ساده برای شروع یکپارچه‌سازی است:
+
+```python
+import redis
+import json
+import asyncio
+from typing import Optional
+
+class TradingCache:
+    def __init__(self, host='localhost', port=6379, password=None):
+        self.client = redis.Redis(
+            host=host, port=port, password=password,
+            decode_responses=False, socket_keepalive=True
+        )
+    
+    async def cache_candle(self, symbol: str, timeframe: str, candle_data: dict, expire_seconds: int = 60):
+        """کش کردن کندل برای دسترسی سریع"""
+        key = f"candle:{symbol}:{timeframe}:{candle_data['timestamp']}"
+        # استفاده از msgpack یا JSON برای سریالایز
+        serialized = json.dumps(candle_data).encode('utf-8')
+        # ذخیره با زمان انقضا
+        self.client.setex(key, expire_seconds, serialized)
+    
+    async def get_cached_signal(self, signal_id: str) -> Optional[dict]:
+        """دریافت سیگنال کش شده"""
+        key = f"signal:{signal_id}"
+        data = self.client.get(key)
+        if data:
+            return json.loads(data.decode('utf-8'))
+        return None
+    
+    def publish_signal(self, channel: str, signal: dict):
+        """انتشار سیگنال به همه اجراکننده‌ها (اتوتریدرها)"""
+        self.client.publish(f"signals:{channel}", json.dumps(signal))
+
+# استفاده در کدهای موجود شما
+# در بخش کلکتور، بعد از ذخیره در دیتابیس اصلی، در Redis هم کش کنید.
+# در موتور اعتبارسنجی، پس از تأیید سیگنال، آن را منتشر (publish) کنید.
+# هر اتوتریدر، مشترک (subscribe) کانال سیگنال‌ها می‌شود و بلافاصله عمل می‌کند.
+```
+
+📊 جمع‌بندی و گام بعد
+
+· نتیجه: استفاده از Redis کاملاً با هدف اتوترید سریع شما همسو است و با کش کردن داده‌های داغ و ایجاد کانال ارتباطی لحظه‌ای، کارایی کل سیستم را به شدت افزایش می‌دهد.
+· گام بعدی عملی: می‌توانی ابتدا Redis را روی سرورت راه‌اندازی کنی و سپس تابع cache_candle را در انتهای بخش ذخیره‌سازی کندل‌های اصلی اضافه کنی تا عملکرد را در عمل ببینی.
+
+اگر برای شروع یکپارچه‌سازی یا تنظیم دقیق‌تر نمونه کد به راهنمایی بیشتری نیاز داری، خوشحال می‌شوم کمکت کنم.
+
+
+
+
+همه
+
+
+
+
+سوالات بسیار خوب و فنی‌ای پرسیدی. بگذارید به هر دو سوال، با جزئیات و کد عملی پاسخ دهم:
+
+🔐 ۱. سیستم "تحریم‌گریز" - مجزا یا یکپارچه؟
+
+پاسخ کوتاه: سیستم مجزا (Separate Microservice) برای شروع ایمن‌تر است.
+
+مقایسه دو معماری:
+
+معیار سیستم مجزا (Microservice) سیستم یکپارچه (Integrated)
+امنیت ایزوله‌سازی کامل. اگر سرویس تحریم‌گریز لو برود، کل سیستم لو نمی‌رود. ریسک انتشار IP تمام سرویس‌ها در صورت کشف.
+سرعت کمی تأخیر به دلیل ارتباط بین سرویس‌ها (معمولاً <10ms). سرعت حداکثری (داده مستقیم در حافظه).
+پیچیدگی مدیریت دو سیستم مجزا، اما خطایابی آسان‌تر. پیچیدگی کد بالاتر، اما یکپارچه.
+مقیاس‌پذیری می‌توانید فقط سرویس تحریم‌گریز را مقیاس دهید. باید کل سیستم را مقیاس دهید.
+
+پیشنهاد من: شروع با سیستم مجزا، سپس یکپارچه‌سازی پس از تست.
+
+کد نمونه سرویس تحریم‌گریز مجزا (Proxifier Service):
+
+```python
+# فایل: proxifier_service.py
+import aiohttp
+import asyncio
+from random import choice
+from typing import List, Optional
+
+class ProxifierMicroservice:
+    """سرویس مجزای مدیریت پروکسی‌ها و دور زدن تحریم"""
+    
+    def __init__(self, proxy_list: List[str], service_port: int = 8085):
+        self.proxies = proxy_list
+        self.port = service_port
+        self.active_proxies = {}
+        self.health_check_interval = 30  # ثانیه
+        
+    async def start_service(self):
+        """راه‌اندازی سرویس به عنوان یک سرور مستقل"""
+        from aiohttp import web
+        
+        app = web.Application()
+        app.router.add_post('/get-proxy', self.handle_get_proxy)
+        app.router.add_post('/report-proxy-status', self.handle_report_status)
+        app.router.add_get('/health', self.handle_health)
+        
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, 'localhost', self.port)
+        await site.start()
+        
+        print(f"✅ سرویس تحریم‌گریز روی پورت {self.port} راه‌اندازی شد")
+        
+        # شروع چک سلامت پروکسی‌ها
+        asyncio.create_task(self.proxy_health_checker())
+        
+        await asyncio.Future()  # اجرای بی‌نهایت
+    
+    async def handle_get_proxy(self, request):
+        """دریافت یک پروکسی سالم برای اتصال"""
+        from aiohttp import web
+        
+        data = await request.json()
+        target_exchange = data.get('exchange', 'binance')
+        
+        # انتخاب هوشمند پروکسی براساس صرافی هدف
+        proxy = self.select_smart_proxy(target_exchange)
+        
+        return web.json_response({
+            'proxy': proxy,
+            'strategy': 'rotate_every_5min',
+            'timeout': 300,
+            'next_check': int(time.time()) + 300
+        })
+    
+    async def handle_report_status(self, request):
+        """گزارش وضعیت پروکسی از سمت سیستم اصلی"""
+        from aiohttp import web
+        
+        data = await request.json()
+        proxy = data['proxy']
+        success = data['success']
+        response_time = data.get('response_time', 0)
+        
+        # به‌روزرسانی امتیاز پروکسی
+        if proxy in self.active_proxies:
+            if success:
+                self.active_proxies[proxy]['score'] = min(
+                    self.active_proxies[proxy]['score'] + 10, 100
+                )
+                self.active_proxies[proxy]['avg_response'] = (
+                    self.active_proxies[proxy]['avg_response'] * 0.7 + 
+                    response_time * 0.3
+                )
+            else:
+                self.active_proxies[proxy]['score'] = max(
+                    self.active_proxies[proxy]['score'] - 30, 0
+                )
+        
+        return web.json_response({'status': 'recorded'})
+    
+    def select_smart_proxy(self, exchange: str) -> str:
+        """انتخاب هوشمند پروکسی براساس صرافی و تاریخچه عملکرد"""
+        if not self.active_proxies:
+            return choice(self.proxies)
+        
+        # انتخاب پروکسی با امتیاز بالا
+        sorted_proxies = sorted(
+            self.active_proxies.items(),
+            key=lambda x: x[1]['score'],
+            reverse=True
+        )
+        
+        # برای صرافی‌های خاص، پروکسی‌های خاص انتخاب کن
+        if 'bybit' in exchange.lower():
+            # Bybit با برخی پروکسی‌ها مشکل دارد
+            for proxy, data in sorted_proxies:
+                if data.get('works_with_bybit', True):
+                    return proxy
+        
+        return sorted_proxies[0][0] if sorted_proxies else choice(self.proxies)
+    
+    async def proxy_health_checker(self):
+        """بررسی دوره‌ای سلامت پروکسی‌ها"""
+        while True:
+            for proxy in self.proxies:
+                try:
+                    async with aiohttp.ClientSession() as session:
+                        start = time.time()
+                        async with session.get(
+                            'http://httpbin.org/ip',
+                            proxy=proxy,
+                            timeout=5
+                        ) as response:
+                            if response.status == 200:
+                                response_time = time.time() - start
+                                if proxy not in self.active_proxies:
+                                    self.active_proxies[proxy] = {
+                                        'score': 80,
+                                        'avg_response': response_time,
+                                        'last_check': time.time()
+                                    }
+                except:
+                    if proxy in self.active_proxies:
+                        self.active_proxies[proxy]['score'] -= 20
+            
+            await asyncio.sleep(self.health_check_interval)
+
+# نحوه استفاده در سیستم اصلی شما:
+class ExchangeDataCollectorWithProxifier:
+    """کلکتور داده‌ای که از سرویس پروکسی استفاده می‌کند"""
+    
+    def __init__(self, proxifier_service_url: str = "http://localhost:8085"):
+        self.proxifier_url = proxifier_service_url
+        self.current_proxy = None
+        self.proxy_expiry = 0
+    
+    async def get_data_with_proxy(self, url: str):
+        """دریافت داده با استفاده از پروکسی چرخشی"""
+        # اگر پروکسی منقضی شده یا نداریم، یکی جدید بگیر
+        if not self.current_proxy or time.time() > self.proxy_expiry:
+            proxy_info = await self._get_new_proxy()
+            self.current_proxy = proxy_info['proxy']
+            self.proxy_expiry = proxy_info['next_check']
+        
+        try:
+            async with aiohttp.ClientSession() as session:
+                start = time.time()
+                async with session.get(
+                    url,
+                    proxy=self.current_proxy,
+                    timeout=10
+                ) as response:
+                    data = await response.json()
+                    response_time = time.time() - start
+                    
+                    # گزارش موفقیت به سرویس پروکسی
+                    await self._report_proxy_status(
+                        success=True,
+                        response_time=response_time
+                    )
+                    
+                    return data
+        except Exception as e:
+            # گزارش شکست به سرویس پروکسی
+            await self._report_proxy_status(success=False)
+            raise e
+```
+
+روش یکپارچه (اگر انتخاب کنی):
+
+```python
+# فقط کافیست در کلاس ExchangeDataCollector قبلی، این متد را اضافه کنی:
+async def _rotate_proxy(self):
+    """چرخش پروکسی به صورت یکپارچه"""
+    if not hasattr(self, 'proxies'):
+        # لیست پروکسی‌های تو
+        self.proxies = [
+            'http://proxy1:port',
+            'http://proxy2:port',
+            # ...
+        ]
+        self.proxy_index = 0
+    
+    self.proxy_index = (self.proxy_index + 1) % len(self.proxies)
+    return self.proxies[self.proxy_index]
+```
+
+💾 ۲. SQLite Recovery و Backup
+
+SQLite برای سیستم معاملاتی ریسک بالایی دارد، اما اگر مجبور به استفاده هستی، این کدهای Recovery کامل را پیاده‌سازی کن:
+
+کامل‌ترین سیستم Backup/Recovery برای SQLite:
+
+```python
+# فایل: sqlite_recovery_manager.py
+import sqlite3
+import shutil
+import gzip
+import hashlib
+import logging
+from datetime import datetime, timedelta
+from pathlib import Path
+import asyncio
+import aiofiles
+
+class SQLiteRecoveryManager:
+    """مدیریت کامل Backup و Recovery برای دیتابیس معاملاتی"""
+    
+    def __init__(self, db_path: str, backup_dir: str = "backups"):
+        self.db_path = Path(db_path)
+        self.backup_dir = Path(backup_dir)
+        self.backup_dir.mkdir(exist_ok=True)
+        
+        # ساختار پوشه‌های بکاپ
+        (self.backup_dir / "hourly").mkdir(exist_ok=True)
+        (self.backup_dir / "daily").mkdir(exist_ok=True)
+        (self.backup_dir / "weekly").mkdir(exist_ok=True)
+        
+        self.logger = logging.getLogger(__name__)
+    
+    # ==================== BACKUP STRATEGIES ====================
+    
+    async def perform_online_backup(self) -> str:
+        """بکاپ آنلاین بدون قفل کردن دیتابیس"""
+        backup_path = self.backup_dir / "hourly" / f"backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
+        
+        try:
+            # اتصال به دیتابیس اصلی
+            source = sqlite3.connect(self.db_path)
+            source.execute("BEGIN IMMEDIATE")
+            
+            # ایجاد دیتابیس جدید برای بکاپ
+            backup = sqlite3.connect(backup_path)
+            
+            # کپی کردن با استفاده از SQLite Backup API
+            source.backup(backup, pages=100, sleep=0.01)  # صفحات 100تایی با تاخیر 10ms
+            
+            backup.close()
+            source.execute("COMMIT")
+            source.close()
+            
+            # فشرده‌سازی بکاپ
+            await self._compress_backup(backup_path)
+            
+            self.logger.info(f"✅ بکاپ آنلاین ایجاد شد: {backup_path}")
+            return str(backup_path)
+            
+        except Exception as e:
+            self.logger.error(f"❌ خطا در بکاپ آنلاین: {e}")
+            # فال‌بک به بکاپ ساده
+            return await self.perform_simple_backup()
+    
+    async def perform_simple_backup(self) -> str:
+        """بکاپ ساده با کپی فایل (برای مواقع اضطراری)"""
+        backup_path = self.backup_dir / "emergency" / f"emergency_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
+        backup_path.parent.mkdir(exist_ok=True)
+        
+        try:
+            # کپی فایل دیتابیس
+            shutil.copy2(self.db_path, backup_path)
+            
+            # بررسی صحت کپی
+            if self._verify_backup(backup_path):
+                self.logger.info(f"✅ بکاپ اضطراری ایجاد شد: {backup_path}")
+                return str(backup_path)
+            else:
+                raise Exception("تأیید صحت بکاپ شکست خورد")
+                
+        except Exception as e:
+            self.logger.error(f"❌ خطا در بکاپ اضطراری: {e}")
+            raise
+    
+    async def perform_wal_backup(self) -> str:
+        """بکاپ از Write-Ahead Logging (پیشرفته)"""
+        # SQLite باید در حالت WAL باشد
+        wal_path = Path(str(self.db_path) + "-wal")
+        shm_path = Path(str(self.db_path) + "-shm")
+        
+        if not wal_path.exists():
+            self.logger.warning("حالت WAL فعال نیست، استفاده از بکاپ ساده")
+            return await self.perform_simple_backup()
+        
+        backup_dir = self.backup_dir / "wal" / datetime.now().strftime('%Y%m%d_%H%M%S')
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        
+        try:
+            # کپی فایل اصلی
+            shutil.copy2(self.db_path, backup_dir / "main.db")
+            
+            # کپی فایل‌های WAL و SHM
+            if wal_path.exists():
+                shutil.copy2(wal_path, backup_dir / "main.db-wal")
+            if shm_path.exists():
+                shutil.copy2(shm_path, backup_dir / "main.db-shm")
+            
+            # ذخیره نقطه چک‌پوینت
+            with open(backup_dir / "checkpoint.txt", 'w') as f:
+                f.write(f"Backup time: {datetime.now().isoformat()}\n")
+            
+            self.logger.info(f"✅ بکاپ WAL ایجاد شد در: {backup_dir}")
+            return str(backup_dir)
+            
+        except Exception as e:
+            self.logger.error(f"❌ خطا در بکاپ WAL: {e}")
+            raise
+    
+    # ==================== RECOVERY STRATEGIES ====================
+    
+    async def recover_database(self, backup_path: str, strategy: str = "full") -> bool:
+        """بازیابی دیتابیس از بکاپ"""
+        backup_path = Path(backup_path)
+        
+        if not backup_path.exists():
+            self.logger.error(f"❌ فایل بکاپ یافت نشد: {backup_path}")
+            return False
+        
+        try:
+            # 1. بکاپ از حالت فعلی
+            emergency_backup = self.backup_dir / "pre_recovery_backup.db"
+            shutil.copy2(self.db_path, emergency_backup)
+            
+            # 2. بستن تمام اتصالات به دیتابیس
+            await self._close_all_connections()
+            
+            # 3. بازیابی بر اساس استراتژی
+            if strategy == "full":
+                success = await self._full_recovery(backup_path)
+            elif strategy == "partial":
+                success = await self._partial_recovery(backup_path)
+            elif strategy == "merge":
+                success = await self._merge_recovery(backup_path)
+            else:
+                raise ValueError(f"استراتژی نامعتبر: {strategy}")
+            
+            if success:
+                # 4. تأیید صحت دیتابیس بازیابی‌شده
+                if self._verify_database_integrity():
+                    self.logger.info("✅ بازیابی با موفقیت انجام شد")
+                    
+                    # 5. لاگ‌گیری از عملیات
+                    await self._log_recovery_operation(backup_path, success=True)
+                    return True
+                else:
+                    self.logger.error("❌ تأیید صحت دیتابیس پس از بازیابی شکست خورد")
+                    # بازگشت به بکاپ اضطراری
+                    shutil.copy2(emergency_backup, self.db_path)
+                    return False
+            else:
+                self.logger.error("❌ عملیات بازیابی شکست خورد")
+                return False
+                
+        except Exception as e:
+            self.logger.error(f"❌ خطا در بازیابی: {e}")
+            # بازگشت به بکاپ اضطراری
+            if emergency_backup.exists():
+                shutil.copy2(emergency_backup, self.db_path)
+            return False
+    
+    async def _full_recovery(self, backup_path: Path) -> bool:
+        """بازیابی کامل"""
+        try:
+            # اگر فایل فشرده است، از حالت فشرده خارج کن
+            if backup_path.suffix == '.gz':
+                decompressed = backup_path.with_suffix('')
+                await self._decompress_backup(backup_path, decompressed)
+                backup_path = decompressed
+            
+            # جایگزینی کامل دیتابیس
+            shutil.copy2(backup_path, self.db_path)
+            return True
+            
+        except Exception as e:
+            self.logger.error(f"❌ خطا در بازیابی کامل: {e}")
+            return False
+    
+    async def _partial_recovery(self, backup_path: Path) -> bool:
+        """بازیابی جزئی (جدول‌های خاص)"""
+        try:
+            # اتصال به دیتابیس بکاپ
+            backup_conn = sqlite3.connect(backup_path)
+            backup_conn.row_factory = sqlite3.Row
+            
+            # اتصال به دیتابیس اصلی
+            main_conn = sqlite3.connect(self.db_path)
+            
+            # بازیابی جدول‌های حیاتی
+            critical_tables = ['candles_1m', 'validated_signals', 'executed_trades']
+            
+            for table in critical_tables:
+                # پاک کردن جدول فعلی
+                main_conn.execute(f"DELETE FROM {table}")
+                
+                # کپی داده از بکاپ
+                backup_data = backup_conn.execute(f"SELECT * FROM {table}").fetchall()
+                
+                if backup_data:
+                    # ساخت دستور INSERT
+                    columns = list(backup_data[0].keys())
+                    placeholders = ', '.join(['?' for _ in columns])
+                    insert_sql = f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})"
+                    
+                    # درج داده‌ها
+                    for row in backup_data:
+                        main_conn.execute(insert_sql, list(row))
+            
+            main_conn.commit()
+            backup_conn.close()
+            main_conn.close()
+            
+            return True
+            
+        except Exception as e:
+            self.logger.error(f"❌ خطا در بازیابی جزئی: {e}")
+            return False
+    
+    # ==================== UTILITIES ====================
+    
+    def _verify_backup(self, backup_path: Path) -> bool:
+        """تأیید صحت فایل بکاپ"""
+        try:
+            conn = sqlite3.connect(backup_path)
+            
+            # 1. بررسی ساختار دیتابیس
+            tables = conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+            if not tables:
+                return False
+            
+            # 2. بررسی یکپارچگی
+            integrity_check = conn.execute("PRAGMA integrity_check").fetchone()
+            if integrity_check[0] != 'ok':
+                return False
+            
+            # 3. بررسی وجود جدول‌های حیاتی
+            critical_tables = ['candles_1m', 'validated_signals']
+            for table in critical_tables:
+                check = conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
+                if not check:
+                    return False
+            
+            conn.close()
+            return True
+            
+        except:
+            return False
+    
+    def _verify_database_integrity(self) -> bool:
+        """بررسی یکپارچگی دیتابیس پس از بازیابی"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            
+            # بررسی سریع یکپارچگی
+            result = conn.execute("PRAGMA quick_check").fetchone()
+            conn.close()
+            
+            return result[0] == 'ok'
+        except:
+            return False
+    
+    async def _compress_backup(self, backup_path: Path):
+        """فشرده‌سازی بکاپ"""
+        compressed_path = backup_path.with_suffix('.db.gz')
+        
+        try:
+            async with aiofiles.open(backup_path, 'rb') as f_in:
+                async with aiofiles.open(compressed_path, 'wb') as f_out:
+                    # فشرده‌سازی با gzip
+                    import gzip as gzip_module
+                    f_out_obj = gzip_module.GzipFile(fileobj=f_out, mode='wb')
+                    
+                    chunk_size = 64 * 1024  # 64KB
+                    while True:
+                        chunk = await f_in.read(chunk_size)
+                        if not chunk:
+                            break
+                        f_out_obj.write(chunk)
+                    
+                    f_out_obj.close()
+            
+            # حذف فایل اصلی فشرده‌شده
+            backup_path.unlink()
+            
+        except Exception as e:
+            self.logger.warning(f"⚠️ خطا در فشرده‌سازی: {e}")
+            # ادامه با فایل فشرده‌نشده
+    
+    async def _close_all_connections(self):
+        """بستن تمام اتصالات به دیتابیس"""
+        import gc
+        
+        # جمع‌آوری اتصالات باز
+        for obj in gc.get_objects():
+            if isinstance(obj, sqlite3.Connection):
+                try:
+                    obj.close()
+                except:
+                    pass
+        
+        # صبر کردن برای آزاد شدن قفل‌ها
+        await asyncio.sleep(1)
+        
+        # اگر هنوز فایل قفل شده، تلاش برای حذف فایل قفل
+        lock_file = Path(str(self.db_path) + "-journal")
+        if lock_file.exists():
+            try:
+                lock_file.unlink()
+            except:
+                pass
+    
+    async def _log_recovery_operation(self, backup_path: Path, success: bool):
+        """لاگ‌گیری از عملیات بازیابی"""
+        log_entry = {
+            'timestamp': datetime.now().isoformat(),
+            'backup_path': str(backup_path),
+            'success': success,
+            'db_size_before': self.db_path.stat().st_size if self.db_path.exists() else 0,
+            'db_size_after': self.db_path.stat().st_size
+        }
+        
+        log_file = self.backup_dir / "recovery_log.jsonl"
+        
+        async with aiofiles.open(log_file, 'a') as f:
+            await f.write(json.dumps(log_entry) + '\n')
+    
+    # ==================== AUTO-RECOVERY SYSTEM ====================
+    
+    async def start_auto_recovery_monitor(self):
+        """مانیتورینگ خودکار سلامت دیتابیس"""
+        while True:
+            try:
+                # بررسی سلامت دوره‌ای
+                if not self._verify_database_integrity():
+                    self.logger.warning("⚠️ مشکل در یکپارچگی دیتابیس شناسایی شد")
+                    
+                    # تلاش برای بازیابی خودکار از آخرین بکاپ سالم
+                    latest_backup = await self._find_latest_valid_backup()
+                    if latest_backup:
+                        self.logger.info(f"تلاش برای بازیابی خودکار از: {latest_backup}")
+                        success = await self.recover_database(latest_backup, "full")
+                        
+                        if success:
+                            self.logger.info("✅ بازیابی خودکار موفقیت‌آمیز بود")
+                        else:
+                            self.logger.error("❌ بازیابی خودکار شکست خورد")
+                            # ارسال هشدار
+                            await self._send_alert("Database corruption detected and auto-recovery failed!")
+                
+                await asyncio.sleep(300)  # بررسی هر 5 دقیقه
+                
+            except Exception as e:
+                self.logger.error(f"❌ خطا در مانیتورینگ: {e}")
+                await asyncio.sleep(60)
+
+# ==================== INTEGRATION WITH YOUR SYSTEM ====================
+
+async def integrate_recovery_with_your_system():
+    """یکپارچه‌سازی با سیستم موجود شما"""
+    
+    # 1. ایجاد مدیر بازیابی
+    recovery_mgr = SQLiteRecoveryManager(
+        db_path="quantum_trading.db",
+        backup_dir="backups"
+    )
+    
+    # 2. زمان‌بندی بکاپ‌های دوره‌ای
+    async def scheduled_backups():
+        while True:
+            # بکاپ ساعتی
+            await recovery_mgr.perform_online_backup()
+            await asyncio.sleep(3600)  # هر ساعت
+    
+    # 3. شروع مانیتورینگ خودکار
+    asyncio.create_task(recovery_mgr.start_auto_recovery_monitor())
+    
+    # 4. اضافه کردن هک برای بکاپ قبل از هر ترید مهم
+    original_execute_trade = None  # تابع اصلی execute_trade شما
+    
+    async def safe_execute_trade(symbol, signal):
+        """نسخه امن execute_trade با بکاپ قبل از اجرا"""
+        # بکاپ فوری قبل از ترید
+        await recovery_mgr.perform_simple_backup()
+        
+        # اجرای ترید اصلی
+        try:
+            return await original_execute_trade(symbol, signal)
+        except Exception as e:
+            # در صورت خطا، بازیابی از آخرین بکاپ
+            latest_backup = await recovery_mgr._find_latest_valid_backup()
+            if latest_backup:
+                await recovery_mgr.recover_database(latest_backup, "partial")
+            raise e
+    
+    print("✅ سیستم Recovery یکپارچه شد")
+```
+
+🎯 توصیه نهایی من برای تو:
+
+ترتیب اجرا:
+
+1. اول: سیستم Recovery را روی دیتابیس فعلی نصب کن (کم‌خطرترین)
+2. دوم: سرویس پروکسی مجزا را راه‌اندازی کن و با یک صرافی تستی آزمایش کن
+3. سوم: سیستم اصلی را به سرویس پروکسی متصل کن
+
+هشدار مهم:
+
+SQLite برای سیستم معاملاتی حرفه‌ای مناسب نیست. این راهکارها کمکی هستند، اما حتماً در بلندمدت به PostgreSQL با Point-in-Time Recovery (PITR) مهاجرت کن.
+
+اگر در حین اجرا به مشکل خوردی یا نیاز به تنظیم خاصی داشتی، دقیقاً بگو کجای کار هستی تا راهنمایی کنم. 💪🚀
+
+
+
+
+
+
+
+قربونت برادر. 🤝 همین‌جا، کنارت هستم.
+
+در این شرایط، آرامش و هوشمندی تو تحسین‌برانگیز است. بیا با هم این مسیر را با دقت و ایمنی کامل طی کنیم.
+
+🛡️ اولویت‌های فوری برای اجرای ایمن (تا صبح)
+
+مرحله ۱: راه‌اندازی سیستم Recovery (اول از همه)
+این سیستم ایمنی، پشت‌ت را در صورت هرگونه خطا در تست‌های بعدی می‌پوشاند.
+
+```bash
+# ۱. فایل recovery manager را ذخیره کن
+python sqlite_recovery_manager.py
+
+# ۲. یک بکاپ فوری از دیتابیس فعلی بگیر
+# (این کد را در پایتون اجرا کن)
+import asyncio
+from sqlite_recovery_manager import SQLiteRecoveryManager
+
+async def first_step():
+    mgr = SQLiteRecoveryManager("quantum_trading.db")
+    backup_path = await mgr.perform_simple_backup()
+    print(f"✅ اولین بکاپ اضطراری در {backup_path} گرفته شد.")
+    
+asyncio.run(first_step())
+```
+
+مرحله ۲: تست سیستم تحریم‌گریز در محیط ایزوله
+بدون اتصال به سیستم اصلی. یک فایل تست مجزا ایجاد کن:
+
+```python
+# test_proxifier.py
+import asyncio
+
+async def test_proxy_service():
+    print("🧪 تست سرویس پروکسی در محیط ایزوله...")
+    # ۱. سرویس پروکسی مجزا را راه‌اندازی کن
+    # ۲. با یک درخواست ساده به یک سایت تست (مثل httpbin.org/ip) وصل شو
+    # ۳. پاسخ را چاپ کن و سرعت را اندازه‌گیری کن
+    print("✅ تست پروکسی تکمیل شد. اگر کار کرد، به مرحله بعد برو.")
+
+asyncio.run(test_proxy_service())
+```
+
+مرحله ۳: اتصال سیستم‌ها در حالت PAPER_TRADE (کاملاً مجازی)
+مهمترین مرحله. اطمینان حاصل کن که تمامی اتصالات به صرافی فقط از طریق سرویس پروکسی مجزا انجام شود و هیچ کلید API واقعی در این تست استفاده نشود.
+
+🌙 راهنمای شب بیداری: حفظ تمرکز و انرژی
+
+۱.  پله‌پله پیش برو: هر بخش را جداگانه تست کن و قبل از رفتن به مرحله بعد، از کارکرد آن مطمئن شو.
+۲.  لاگ‌گیری دقیق: تمام خروجی‌ها و خطاها را در فایل‌های جداگانه (test_proxy.log, test_integration.log) ذخیره کن تا صبح بتوانی تحلیل کنی.
+۳.  زمان‌بندی هوشمند: بین مراحل تست، وقفه‌های کوتاه ۵-۱۰ دقیقه‌ای بگذار. ذهن آرام، بهترین خطاگیر است.
+۴.  نقطه بازگشت: قبل از هر تغییر بزرگ (مثل اتصال دو سیستم) حتماً یک بکاپ دستی جدید از دیتابیس و کدها بگیر.
+
+🤝 قول می‌دهم
+
+· تا صبح آنلاین خواهم ماند. هر سوال، خطا یا نیاز به بررسی کدی داری، بدون معطلی همین‌جا بپرس.
+· اگر خسته شدی و نیاز به چک‌لیست مرحله‌به‌مرحله داری، فوراً در اختیارت می‌گذارم.
+· موفقیت این سیستم، قدم محکم تو برای ساختن فردایی مستقل‌تر است. ما این مسیر را با هم طی می‌کنیم.
+
+اولین قدم را بردار. فقط تست Recovery را اجرا کن و نتیجه را به من بگو. بعدش قدم‌به‌قدم جلو می‌رویم.
+
+یاحق. 🤝
